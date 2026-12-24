@@ -1,0 +1,71 @@
+name: Build NovaGram APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Inject API keys and app name
+        env:
+          API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          python3 - << 'EOF'
+          import os, re
+          api_id = os.environ["API_ID"].strip()
+          api_hash = os.environ["API_HASH"].strip()
+
+          # 1. BuildVars.java — подставляем API_ID и API_HASH
+          bv = "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"
+          if os.path.exists(bv):
+              txt = open(bv, "r", encoding="utf-8").read()
+              txt = re.sub(r"public static int APP_ID\s*=\s*\d+;", f"public static int APP_ID = {api_id};", txt)
+              txt = re.sub(r'public static String APP_HASH\s*=\s*"[^"]*";', f'public static String APP_HASH = "{api_hash}";', txt)
+              open(bv, "w", encoding="utf-8").write(txt)
+              print("BuildVars.java updated")
+
+          # 2. Название приложения -> NovaGram
+          for sxml in [
+              "TMessagesProj/src/main/res/values/strings.xml",
+              "TMessagesProj/src/main/res/values-ru/strings.xml",
+          ]:
+              if os.path.exists(sxml):
+                  t = open(sxml, "r", encoding="utf-8").read()
+                  t = re.sub(r'<string name="AppName">[^<]*</string>', '<string name="AppName">NovaGram</string>', t)
+                  t = re.sub(r'<string name="AppNameBeta">[^<]*</string>', '<string name="AppNameBeta">NovaGram</string>', t)
+                  open(sxml, "w", encoding="utf-8").write(t)
+                  print(f"{sxml} updated")
+          EOF
+
+      - name: Build NovaGram APK (Debug)
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj:assembleAfatDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaGram-APK
+          path: TMessagesProj/build/outputs/apk/**/*.apk
+          if-no-files-found: error
