@@ -7,6 +7,10 @@ on:
       - master
       - main
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,6 +27,16 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+
+      - name: Cache native NDK build (.cxx)
+        uses: actions/cache@v4
+        with:
+          path: |
+            TMessagesProj/.cxx
+            TMessagesProj_App/.cxx
+          key: ndk-arm64-${{ hashFiles('TMessagesProj/jni/**', 'TMessagesProj/CMakeLists.txt', 'TMessagesProj/build.gradle') }}
+          restore-keys: |
+            ndk-arm64-
 
       - name: Accept Android SDK licenses
         run: |
@@ -43,14 +57,18 @@ jobs:
           sed -i 's|<string name="AppName">.*</string>|<string name="AppName">NovaGram</string>|' TMessagesProj/src/main/res/values-ru/strings.xml || true
           sed -i 's|<string name="AppName">.*</string>|<string name="AppName">NovaGram</string>|' TMessagesProj/src/main/res/values-uk/strings.xml || true
 
-      - name: Build Debug APK
+      - name: Build Debug APK (arm64-v8a)
         run: |
           chmod +x gradlew
-          ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon --stacktrace
-          
+          ./gradlew :TMessagesProj_App:assembleAfatDebug \
+            -Pandroid.injected.build.abi=arm64-v8a \
+            --parallel \
+            --build-cache \
+            --no-daemon \
+            --stacktrace
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NovaGram-debug-apk
+          name: NovaGram-debug-arm64-apk
           path: TMessagesProj_App/build/outputs/apk/afat/debug/*.apk
-          
