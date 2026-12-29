@@ -34,8 +34,8 @@ jobs:
           path: |
             TMessagesProj/.cxx
             TMessagesProj_App/.cxx
-          key: ndk-arm64-${{ hashFiles('TMessagesProj/jni/**', 'TMessagesProj/CMakeLists.txt', 'TMessagesProj/build.gradle') }}
-          restore-keys: |
+          key: ndk-arm64-${{ hashFiles('TMessagesProj/jni/CMakeLists.txt', 'TMessagesProj/build.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          
             ndk-arm64-
 
       - name: Accept Android SDK licenses
