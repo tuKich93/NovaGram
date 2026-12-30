@@ -71,4 +71,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NovaGram-debug-arm64-apk
-          path: TMessagesProj_App/build/outputs/apk/afat/debug/*.apk
+          path: TMessagesProj_App/build/outputs/apk/**/*.apk
+          
